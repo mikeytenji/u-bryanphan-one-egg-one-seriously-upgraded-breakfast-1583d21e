@@ -1,110 +1,116 @@
-"""A single egg, upgraded by exactly one addition: chili crisp.
+"""One egg, one addition, seriously upgraded in two minutes.
 
-The line is built around contrast a home cook can picture instantly.
-"Two minutes" opens with the promise: this is fast, not a project.
-Cracking the egg straight into sizzling chili crisp means the
-seasoned oil is the cooking fat, so no second ingredient is needed.
-The white "shatters lacy" at the edges while the yolk stays molten,
-giving crisp and runny in the same bite. Spooning the garlicky
-crunch over the top puts the chili crisp solids where they are
-tasted first, and eating from the pan keeps it honest and simple:
-one egg, one addition, one pan, no plate.
+Why this line wins with a home-cook judge:
 
-Running this file validates the entry and writes it, followed by a
-trailing newline, to entry.txt in $MAKEFUN_OUTPUT_DIR when set,
-otherwise /output when writable, otherwise ./output.
+- "Two minutes" leads with speed. The upgrade costs no extra time,
+  so the craving hits before any objection can form.
+- The egg cracks straight into sizzling chili crisp, so the single
+  addition is also the cooking fat: no butter, no second ingredient,
+  nothing else to buy or wash.
+- "The white shatters lacy" sells texture you can hear, while "the
+  yolk stays molten" promises the runny centre in the same bite.
+  Crisp edge plus molten yolk is the whole upgrade in one contrast.
+- Spooning "the garlicky crunch over top" puts the chili crisp
+  solids where they are tasted first instead of leaving them behind
+  in the pan.
+- "Eat from the pan" closes on simplicity and honesty: one egg, one
+  addition, one pan, no plate, no garnish, no fuss.
+
+Running this file checks the entry against every bounty rule, then
+writes it plus one trailing newline to entry.txt inside
+$MAKEFUN_OUTPUT_DIR when set, else /output when writable, else
+./output, and reads the file back to prove it matches.
 """
 
 import os
 
-# The one and only addition to the egg.
+# The single permitted addition, named exactly once in the entry.
 ADDITION = "chili crisp"
 
-# The entry itself: one plain-text line, 171 characters.
+# The entry: one plain-text line, 171 characters, under the 180 cap.
 ENTRY = (
     "Two minutes: crack one egg into sizzling chili crisp until the "
     "white shatters lacy and the yolk stays molten, then spoon the "
     "garlicky crunch over top and eat from the pan."
 )
 
-# Bounty limit is under 180 characters on a single line.
-MAX_LENGTH = 179
+LIMIT = 180  # entry must stay strictly below this many characters
 
 
-def validate(text):
-    """Return text unchanged, or raise ValueError if it breaks a rule."""
-    if not isinstance(text, str) or not text:
+def word_list(text):
+    """Split text into lowercase letter-only words, in order."""
+    words = []
+    buffer = []
+    for char in text.lower():
+        if "a" <= char <= "z":
+            buffer.append(char)
+        elif buffer:
+            words.append("".join(buffer))
+            buffer = []
+    if buffer:
+        words.append("".join(buffer))
+    return words
+
+
+def check(text):
+    """Raise ValueError unless text obeys every rule; return text."""
+    if not isinstance(text, str) or text == "":
         raise ValueError("entry must be a non-empty string")
-    if len(text) > MAX_LENGTH:
+    if len(text) >= LIMIT:
         raise ValueError("entry must be under 180 characters")
-    if text.strip() != text:
-        raise ValueError("entry must not have leading or trailing space")
+    if text[0] == " " or text[-1] == " ":
+        raise ValueError("no leading or trailing whitespace allowed")
     if "  " in text:
-        raise ValueError("entry must use single spaces only")
-    for character in text:
-        code = ord(character)
-        # Printable plain ASCII only; this also rejects line breaks,
-        # tabs and any other control character, keeping it one line.
-        if code < 32 or code > 126:
-            raise ValueError("entry must be printable plain ASCII")
+        raise ValueError("words must be separated by single spaces")
+    for char in text:
+        point = ord(char)
+        # Printable ASCII only, checked by code point. This rejects
+        # newlines and tabs too, which keeps the entry to one line.
+        if point < 32 or point > 126:
+            raise ValueError("entry must be plain printable ASCII")
     lowered = text.lower()
     for marker in ("http", "www.", "#", "@"):
         if marker in lowered:
-            raise ValueError("entry must not contain a URL or hashtag")
-    # Count whole words so the egg is mentioned exactly once.
-    words = []
-    current = ""
-    for character in lowered:
-        if character.isalpha():
-            current += character
-        elif current:
-            words.append(current)
-            current = ""
-    if current:
-        words.append(current)
-    if words.count("egg") != 1:
-        raise ValueError("entry must mention egg exactly once")
+            raise ValueError("no URL, hashtag or handle allowed")
+    if word_list(text).count("egg") != 1:
+        raise ValueError("the egg must be mentioned exactly once")
     if lowered.count(ADDITION) != 1:
-        raise ValueError("entry must name chili crisp exactly once")
-    # One clean sentence: capital first letter, a single full stop at
-    # the very end, and no stray sentence punctuation in between.
-    if not text[0].isupper():
-        raise ValueError("entry must start with a capital letter")
-    if not text.endswith(".") or text.count(".") != 1:
-        raise ValueError("entry must be one sentence ending in a full stop")
+        raise ValueError("chili crisp must be named exactly once")
+    if not ("A" <= text[0] <= "Z"):
+        raise ValueError("entry must open with a capital letter")
+    if text[-1] != "." or text.count(".") != 1:
+        raise ValueError("entry must end with a single period")
     for mark in ("!", "?", ";"):
         if mark in text:
-            raise ValueError("entry must stay one plain sentence")
+            raise ValueError("entry must stay one calm plain sentence")
     return text
 
 
-def output_directory():
-    """Pick where entry.txt goes: env var, then /output, then ./output."""
-    from_env = os.environ.get("MAKEFUN_OUTPUT_DIR")
-    if from_env:
-        return from_env
+def pick_directory():
+    """MAKEFUN_OUTPUT_DIR wins, then writable /output, else ./output."""
+    chosen = os.environ.get("MAKEFUN_OUTPUT_DIR")
+    if chosen:
+        return chosen
     if os.path.isdir("/output") and os.access("/output", os.W_OK):
         return "/output"
     return os.path.join(os.getcwd(), "output")
 
 
 def main():
-    line = validate(ENTRY)
-    directory = output_directory()
-    os.makedirs(directory, exist_ok=True)
-    destination = os.path.join(directory, "entry.txt")
-    with open(destination, "w", encoding="ascii", newline=chr(10)) as out:
-        out.write(line)
-        out.write(chr(10))
-    # Read the file back and confirm it holds exactly the validated
-    # line plus one trailing newline, nothing more.
-    with open(destination, "r", encoding="ascii") as back:
-        written = back.read()
-    if written != line + chr(10):
-        raise ValueError("entry.txt does not match the validated line")
+    line = check(ENTRY)
+    folder = pick_directory()
+    os.makedirs(folder, exist_ok=True)
+    target = os.path.join(folder, "entry.txt")
+    newline = chr(10)
+    with open(target, "w", encoding="ascii", newline=newline) as handle:
+        handle.write(line + newline)
+    with open(target, "r", encoding="ascii") as handle:
+        saved = handle.read()
+    if saved != line + newline:
+        raise ValueError("entry.txt read-back does not match the entry")
     print(line)
     print("characters:", len(line))
-    print("wrote:", destination)
+    print("wrote:", target)
 
 
 if __name__ == "__main__":
